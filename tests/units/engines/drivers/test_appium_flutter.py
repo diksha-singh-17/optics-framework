@@ -94,10 +94,12 @@ def test_a_native_session_skips_a_flutter_locator_for_the_next_one(app):
     assert (server.commands("clickElement"), flutter_lookups(server)) == ([("clickElement", PAY)], [])
 
 
-def test_a_native_session_says_why_a_flutter_locator_alone_is_not_found(app):
+@pytest.mark.parametrize("keyword", ["press_element", "assert_presence"])
+def test_a_native_session_says_why_a_flutter_locator_alone_is_not_found(app, keyword, fake_time):
     server, optics = app(NATIVE)
+    check = getattr(optics, keyword)
     with pytest.raises(OpticsError) as missed:
-        optics.press_element("flutter:key=pay")
+        check("flutter:key=pay")
     told = explain(missed.value)
     assert (missed.value.code, server.commands("clickElement"), flutter_lookups(server)) == (Code.E0201, [], [])
     assert "automationName FlutterIntegration" in told.summary

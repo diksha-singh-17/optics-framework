@@ -153,12 +153,7 @@ class AppiumFindElement(ElementSourceInterface):
 
     def _locate_flutter(self, driver: WebDriver, element: str, index: Optional[int]) -> appium_flutter.FlutterWidget:
         by, value = appium_flutter.query(element)
-        # A native session misses at once, so the element's next locator (text, XPath, image) runs on that build.
-        if not self._flutter_session():
-            unsupported = OpticsError(
-                Code.E0104, message=appium_flutter.NOT_A_FLUTTER_SESSION, hint=appium_flutter.NOT_A_FLUTTER_SESSION_HINT
-            )
-            raise ElementNotFound(element, cause=unsupported)
+        self._require_flutter_session(element)
         try:
             found = self._find_nth(driver, by, value, index or 0)
         except NoSuchElementException as e:
@@ -169,6 +164,14 @@ class AppiumFindElement(ElementSourceInterface):
         if found is None:
             raise ElementNotFound(element)
         return appium_flutter.widget(found)
+
+    def _require_flutter_session(self, element: str) -> None:
+        # A native session misses at once, so the element's next locator (text, XPath, image) runs on that build.
+        if not self._flutter_session():
+            unsupported = OpticsError(
+                Code.E0104, message=appium_flutter.NOT_A_FLUTTER_SESSION, hint=appium_flutter.NOT_A_FLUTTER_SESSION_HINT
+            )
+            raise ElementNotFound(element, cause=unsupported)
 
     def _locate_xpath(self, driver: Any, element: str) -> Any:
         try:
@@ -327,6 +330,8 @@ class AppiumFindElement(ElementSourceInterface):
             return False
 
     def check_elements(self, elements: list[str], visible: bool = False) -> list[bool]:
+        if elements and all(utils.determine_element_type(element) == "Flutter" for element in elements):
+            self._require_flutter_session(elements[0])
         check = self._is_located_and_displayed if visible else self._is_located
         return [check(element) for element in elements]
 
